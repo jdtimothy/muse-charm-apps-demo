@@ -188,19 +188,6 @@ There is **no** ambient light, proximity, or magnetometer-as-compass-heading you
 
 > **Compass / magnetometer — confirmed NOT available on the Charm (Dec 6, 2026):** a compass app that worked on a phone delivered no magnetic heading on the Charm — Magnetometer, absolute orientation, and legacy compass events gave no north-referenced heading, while accelerometer/gyroscope worked fine. The orientation yaw is not magnetic north. **Do not build compass apps for the Charm, and do not promise heading.** If an app needs direction, it can only show relative rotation from the gyroscope.
 
-### Charm software v2: sensors auto-start on app load — the first-touch gate was v1 only
-
-**Confirmed on device Dec 20, 2026 (Charm software v2):** sensors **auto-start on app load** — readings flow as soon as the app loads, with **no first touch needed**. This was confirmed across every app tested on Joshua's Charm. **Do not ship a Start Sensors button or any first-touch gate for sensors.**
-
-Historical note — the v1 gate (Dec 6, 2026): under Charm software v1 the WebView delivered **zero sensor readings until the user touched the screen once** — all sensors reported `waiting` with no error, and readings flowed instantly after the first tap. The Start Sensors button pattern existed only to be that deliberate first touch. That gate was a v1 requirement and is **no longer needed under v2**; do not carry the pattern into new apps.
-
-Rules under v2:
-1. Start sensors on load (see "Starting sensors correctly" below).
-2. Keep the freshness liveness check and the rAF watchdog (see below) — they are for feeds that stall, not for unlocking.
-3. The lifecycle retries on `pageshow`/`focus`/`visibilitychange` and permissions-query-then-start are still worth including for robustness against stalls.
-4. Never claim "sensors live" from a single reading. See liveness.
-5. Audio is separate: `AudioContext` still has to be created/resumed inside a user gesture — that is an audio requirement, not a sensor gate.
-
 ### Charm software v2 sensor sign findings (confirmed on device Dec 20, 2026)
 
 - **Generic Accelerometer x-axis sign flipped:** Charm software v2 flipped the Generic Accelerometer x-axis sign as delivered to the WebView. Apps that read roll from the Generic Sensor path need a **roll-sign check on v2**. The marble launcher (`muse-charm-game-launcher`) was fixed by negating the accel-derived roll only, gyro sign unchanged (commit `47a55cb` there).
@@ -303,7 +290,7 @@ b.addEventListener('levelchange', update); b.addEventListener('chargingchange', 
 ### Diagnostics worth shipping in dev builds
 
 Show each sensor's state + abbreviated error name only (full messages wrap and clip the small screen):
-`accel: live / waiting / NotReadable` etc. Keep it to error *names*, in small fixed columns inside the safe zone. This is how the v1 first-touch gate was identified: all three said `waiting` with no error.
+`accel: live / waiting / NotReadable` etc. Keep it to error *names*, in small fixed columns inside the safe zone.
 
 ## 7. Fit panel (optional, only if asked)
 
@@ -317,13 +304,13 @@ For edge-hugging graphics, a hidden panel can adjust `--corner` (144), frame wid
 - [ ] Type floors met (13 / 17 / 28 / 48px); tap targets ≥48px
 - [ ] Gestures use single tap, double tap, or long-press (page set up with zoom disabled, per §2)
 - [ ] Corner-clipped preview (`clip-path:inset(0 round 144px)`) screenshotted and clean
-- [ ] If sensors used: sensors start on load (no Start Sensors button/gate — that was v1 only), freshness liveness, pitch/roll from the complementary filter (accel + gyro, alpha 0.90), roll sign checked on v2 (Generic Accelerometer x-axis flipped; gyroscope sign unchanged)
+- [ ] If sensors used: freshness liveness, pitch/roll from the complementary filter (accel + gyro, alpha 0.90), roll sign checked on v2 (Generic Accelerometer x-axis flipped; gyroscope sign unchanged)
 - [ ] Tested on the real device for colour shift and fit — laptop preview is not proof
 
 ## 9. Example apps in this repo
 
 - `examples/calculator.html` — clean modern calculator. No sensors. Shows safe box, keypad sizing, tabular numbers, frame-free layout.
-- `examples/sensor-demo.html` — 4-page sensor demo (Tilt, Gyro/Shake, Touch, Battery). Shows sensors auto-starting on load under Charm software v2 (no Start Sensors gate — that was v1 only), Generic Sensor API at 60Hz, complementary-filter pitch/roll, and freshness-based liveness.
+- `examples/sensor-demo.html` — 4-page sensor demo (Tilt, Gyro/Shake, Touch, Battery). Shows Generic Sensor API at 60Hz, complementary-filter pitch/roll, and freshness-based liveness.
 
 ## Colour scheme — the Charm WebView auto-darkens light pages (learned Dec 6, 2026)
 
@@ -361,7 +348,7 @@ Rules:
 - **Short pulses:** 8–30ms for UI feedback. Long buzzes feel cheap and drain battery.
 - **Patterns are arrays:** `[on, off, on, …]` in ms — use them to give different controls distinct feels (one tap for a button, double-tap for a switch).
 - A haptics on/off toggle is the pattern the Fidget app uses (with one confirmation buzz when it is turned back on) — whether to include one is the app author's choice, like the other controls.
-- No permission or first-touch unlock is needed for vibration. (Under Charm software v2 sensors need no first-touch unlock either; audio still needs a user gesture.)
+- No permission is needed for vibration.
 
 ### Volume — Web Audio does NOT honour the Charm's system volume ⚠️
 
@@ -375,4 +362,4 @@ Observed on device: a Web Audio app played at **100% regardless of the device vo
 - **Set the initial audio level to 40–50% when the app starts** (master gain 0.4–0.5) — full volume on a small speaker at close range is harsh. The other shipped apps do the equivalent by capping per-sound gains low (Sensor Playground peaks ~0.22; Fidget originally ran 0.32 layered tone+noise straight to the output, which is why it stood out as blasting).
 - **Volume settings/controls are the app author's choice:** the only baseline is setting the initial audio level to 40–50% at startup. Whether to give the user any volume settings or controls at all — including a sound on/off toggle — and how to build them is up to each app; incorporate them however fits the app's design.
 - Per-sound gains (e.g. 0.10 tick, 0.32 pop) are *relative* levels under the master — keep them modest and let the master do the scaling.
-- Create/resume the AudioContext inside a user gesture (an audio-only requirement — separate from the retired v1 sensor first-touch gate), or sounds will silently not play.
+- Create/resume the AudioContext inside a user gesture, or sounds will silently not play.

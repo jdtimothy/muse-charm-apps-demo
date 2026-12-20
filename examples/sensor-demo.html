@@ -11,15 +11,9 @@
 
   Teaches the patterns that actually work on the Charm:
   1. Generic Sensor API at 60Hz (Accelerometer, Gyroscope, Orientation)
-  2. SENSORS AUTO-START ON LOAD (Charm software v2, confirmed on
-     device Dec 20, 2026): readings flow as soon as the app loads —
-     no first touch is needed. The first-touch "Start Sensors" gate
-     was a v1 requirement and is retired; there is no Start Sensors
-     button. The freshness/watchdog retries below are for stalled
-     feeds, not for unlocking.
-  3. Liveness = freshness (reading within 2s), never a one-time latch.
+  2. Liveness = freshness (reading within 2s), never a one-time latch.
      A watchdog driven by requestAnimationFrame restarts stalled feeds.
-  4. Pitch/roll come from a COMPLEMENTARY FILTER over accel + gyro
+  3. Pitch/roll come from a COMPLEMENTARY FILTER over accel + gyro
      (confirmed on device Dec 6, 2026: 4.0° less jitter than accel-only).
      The accel gravity angles are the filter's correction input:
      pitch = atan2(ay, sqrt(ax^2+az^2)), roll = atan2(ax, sqrt(ay^2+az^2))
@@ -28,7 +22,7 @@
      if |accel - filtered| > 6° the effective alpha drops to 0.80 for
      that update so the filter catches up fast after a move).
      The Charm's orientation sensor streams yaw only.
-  5. Battery via navigator.getBattery() — no permission, no start.
+  4. Battery via navigator.getBattery() — no permission, no start.
 
   Pages: 1 Tilt (bubble level) · 2 Spin (gyro pinwheel) · 3 Motion (gyro + shake) · 4 Touch · 5 Battery
 -->
@@ -66,9 +60,6 @@
   #liveDot.on i{background:var(--green);box-shadow:0 0 10px var(--green)}
   #pageTitle{position:absolute;left:48px;right:48px;top:70px;font-size:27px;font-weight:800;line-height:1.05;transition:opacity .25s}
 
-  /* No Start Sensors gate: sensors auto-start on load under Charm
-     software v2 (the first-touch gate was v1 only — see header
-     comment). The page title is always shown. */
   .page{transition:top .25s}
 
   .page{position:absolute;left:48px;right:48px;top:108px;bottom:92px;display:none;flex-direction:column;overflow:hidden}
@@ -415,7 +406,8 @@ function detectShake(m){var now=Date.now();if(m>26&&now-lastShake>450){lastShake
 
 /* ---- tiny audio: spin ticks + battery chimes ----
    All sound through one master GainNode at 0.4 (Web Audio ignores the
-   Charm's system volume — see the design guide). Unlocked on first touch. */
+   Charm's system volume — see the design guide). The context is
+   created/resumed inside a user gesture. */
 var audioCtx=null,masterGain=null;
 function actx(){if(!audioCtx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
   audioCtx=new AC();masterGain=audioCtx.createGain();masterGain.gain.value=0.4;masterGain.connect(audioCtx.destination);}

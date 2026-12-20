@@ -9,7 +9,7 @@ Before building, create (or update) a local skill named `muse-charm-apps` / `loc
 - The 480×480 stage setup (§2 of the design guide)
 - Safe box, camera zone, and frame rules (§3–4)
 - Type/touch floors (§5)
-- The sensor section including the first-touch gate and Start Sensors pattern (§6)
+- The sensor section including the v2 auto-start rule — the first-touch gate / Start Sensors pattern was v1 only (§6)
 - The pre-ship checklist (§8)
 
 Then read `muse-charm-app-design.md` in full before writing code.
@@ -44,14 +44,15 @@ Then read `muse-charm-app-design.md` in full before writing code.
 
 Available: `Accelerometer`, `Gyroscope`, `AbsoluteOrientationSensor`/`RelativeOrientationSensor` (Generic Sensor API, `{frequency:60}`), `navigator.getBattery()`, Pointer Events for multi-touch, `AudioContext`.
 
-1. **First-touch gate (critical):** the WebView delivers **zero readings until the user's first touch**. No error fires; sensors report "waiting". You MUST ship a **Start Sensors button**: big (≥52px tall), at the top inside the safe zone, shown on every view while readings aren't flowing, labelled like `▶ Start Sensors — tap to wake`. Its tap re-kicks the start (stop + fresh sensor objects, permission request where gated, audio unlock). Hide it as soon as readings are fresh and reveal the real title in the same slot. See `examples/sensor-demo.html`.
+1. **Sensors auto-start on load (Charm software v2, confirmed on device Dec 20, 2026):** readings flow as soon as the app loads — **no first touch is needed, and do NOT ship a Start Sensors button/gate**. The first-touch gate was a Charm software **v1** requirement only: under v1 the WebView delivered zero readings until the user's first touch (no error; sensors reported "waiting"), and the Start Sensors button existed only to be that touch. Start sensors on load; keep the freshness/watchdog/lifecycle retries in item 2 for stalled feeds, not for unlocking. AudioContext still needs a user gesture — that is an audio requirement, not a sensor gate. See `examples/sensor-demo.html`.
 2. **Liveness = freshness:** a feed is live only if a reading arrived within ~2s. Never latch live on the first reading. Watchdog restarts stalled feeds, driven from `requestAnimationFrame` (timers are throttled), paced ~3.5s apart, only while the page is visible. Also retry on `pageshow`/`focus`/`visibilitychange`, and try permissions-query-then-start.
-3. **Pitch/roll from a complementary filter (accel + gyro):** orientation streams yaw only on the Charm. The accel angles `accelPitch = atan2(ay, √(ax²+az²))`, `accelRoll = atan2(ax, √(ay²+az²))` (degrees) are the filter's correction input only. Initialise the filter from them, then integrate gyro between corrections at alpha 0.90: pitch uses `gyro.x` with sign **−1**, roll `gyro.y` with **+** (wrong pitch sign = pitch lag + the accel/filter difference spiking during tilts); per axis, if |accel − filtered| > 6° drop alpha to 0.80 for that update. Confirmed on device Dec 6, 2026 (4.0° less jitter than accel-only). **Never `atan2(ax, az)`** — it snaps. Yaw-only readings must not suppress the filtered tilt. Full method in design guide §6.
+3. **Pitch/roll from a complementary filter (accel + gyro):** orientation streams yaw only on the Charm, and `deviceorientation` still reports yaw only under Charm software v2 (confirmed Dec 20, 2026). The accel angles `accelPitch = atan2(ay, √(ax²+az²))`, `accelRoll = atan2(ax, √(ay²+az²))` (degrees) are the filter's correction input only. Initialise the filter from them, then integrate gyro between corrections at alpha 0.90: pitch uses `gyro.x` with sign **−1**, roll `gyro.y` with **+** (wrong pitch sign = pitch lag + the accel/filter difference spiking during tilts); per axis, if |accel − filtered| > 6° drop alpha to 0.80 for that update. Confirmed on device Dec 6, 2026 (4.0° less jitter than accel-only). **Never `atan2(ax, az)`** — it snaps. Yaw-only readings must not suppress the filtered tilt. Full method in design guide §6.
 4. Gyroscope returns rad/s — convert with `× 180/π`.
 5. Shake: accel magnitude `√(ax²+ay²+az²)` > ~26 m/s², debounced ~450ms.
 6. Battery needs no start: `await navigator.getBattery()`, listen to `levelchange`/`chargingchange`. Times may be `Infinity`.
 7. Register legacy `devicemotion`/`deviceorientation` listeners early (in `<head>`, buffered) only as a backup source, never the sole source.
 8. Diagnostics (dev builds): per-sensor state + abbreviated error *name* only, in small fixed columns inside the safe zone. Full error messages wrap and clip.
+9. **v2 roll-sign check (confirmed Dec 20, 2026):** Charm software v2 flipped the Generic Accelerometer x-axis sign as delivered to the WebView, so apps that read roll from the Generic Sensor path need a roll-sign check on v2. The marble launcher (`muse-charm-game-launcher`) was fixed by negating the accel-derived roll only, gyro sign unchanged (commit `47a55cb` there). The Generic Gyroscope sign did **NOT** flip.
 
 ## Behaviour
 
@@ -63,7 +64,7 @@ Available: `Accelerometer`, `Gyroscope`, `AbsoluteOrientationSensor`/`RelativeOr
 
 - [ ] Corner-clipped preview: add `#stage{clip-path:inset(0 round 144px)}`, screenshot, fix anything clipped
 - [ ] Safe box, camera zone, type floors, tap floors all audited
-- [ ] If sensors: Start Sensors button present, freshness liveness, derived pitch/roll
+- [ ] If sensors: sensors start on load (no Start Sensors gate — v1 only), freshness liveness, derived pitch/roll, v2 roll-sign check (accel x-axis flipped, gyro sign unchanged)
 - [ ] Tell the user on-device confirmation (fit + colour) is still needed — a laptop preview is not proof
 
 ## Reference files in this repo

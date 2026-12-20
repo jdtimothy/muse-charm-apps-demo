@@ -11,10 +11,12 @@
 
   Teaches the patterns that actually work on the Charm:
   1. Generic Sensor API at 60Hz (Accelerometer, Gyroscope, Orientation)
-  2. THE FIRST-TOUCH GATE: the WebView delivers ZERO readings until the
-     user touches the screen once. No error fires — sensors just say
-     "waiting". The Start Sensors button exists to BE that first touch.
-     Once readings are fresh, it fades out. Show it on every page.
+  2. SENSORS AUTO-START ON LOAD (Charm software v2, confirmed on
+     device Dec 20, 2026): readings flow as soon as the app loads —
+     no first touch is needed. The first-touch "Start Sensors" gate
+     was a v1 requirement and is retired; there is no Start Sensors
+     button. The freshness/watchdog retries below are for stalled
+     feeds, not for unlocking.
   3. Liveness = freshness (reading within 2s), never a one-time latch.
      A watchdog driven by requestAnimationFrame restarts stalled feeds.
   4. Pitch/roll come from a COMPLEMENTARY FILTER over accel + gyro
@@ -64,15 +66,9 @@
   #liveDot.on i{background:var(--green);box-shadow:0 0 10px var(--green)}
   #pageTitle{position:absolute;left:48px;right:48px;top:70px;font-size:27px;font-weight:800;line-height:1.05;transition:opacity .25s}
 
-  /* Start Sensors — the first-touch gate. See header comment. */
-  #startBtn{position:absolute;left:48px;right:48px;top:70px;height:52px;z-index:30;border-radius:16px;
-    background:var(--amber);color:#231600;border:2px solid #ffe1a0;font-size:20px;font-weight:800;
-    display:flex;align-items:center;justify-content:center;gap:9px;box-shadow:0 6px 22px rgba(245,184,76,.35);
-    transition:opacity .25s,transform .25s,visibility .25s}
-  #startBtn small{font-size:13px;font-weight:700;opacity:.75}
-  #stage.sensors-live #startBtn{opacity:0;visibility:hidden;pointer-events:none}
-  #stage:not(.sensors-live) #pageTitle{opacity:0}
-  #stage:not(.sensors-live) .page{top:130px}
+  /* No Start Sensors gate: sensors auto-start on load under Charm
+     software v2 (the first-touch gate was v1 only — see header
+     comment). The page title is always shown. */
   .page{transition:top .25s}
 
   .page{position:absolute;left:48px;right:48px;top:108px;bottom:92px;display:none;flex-direction:column;overflow:hidden}
@@ -169,7 +165,6 @@ addEventListener('deviceorientation',function(e){if(e.alpha===null&&e.beta===nul
     <div id="kicker">Tilt</div>
     <div id="liveDot"><i></i><span id="liveTxt">starting…</span></div>
   </header>
-  <button id="startBtn" type="button">▶ Start Sensors <small>tap to wake</small></button>
   <div id="pageTitle">Bubble Level</div>
 
   <section class="page active" data-title="Bubble Level" data-kicker="Tilt">
@@ -394,13 +389,6 @@ document.addEventListener('visibilitychange',function(){if(!document.hidden){per
 addEventListener('focus',function(){permissionsThenStart(false);kickSensors(true);});
 addEventListener('pageshow',function(){permissionsThenStart(true);kickSensors(true);});
 document.addEventListener('pointerdown',function(){if(!anyFresh()){tryPermission();kickSensors(true);}});
-
-/* Start Sensors button — its tap IS the first-touch unlock */
-var startBtn=document.getElementById('startBtn');
-startBtn.addEventListener('click',function(){
-  startBtn.innerHTML='⏳ Starting… <small>tilt the Charm</small>';
-  tryPermission(); permissionsThenStart(true); stopGeneric(); startGeneric(); lastStartT=performance.now();
-});
 
 /* ---- pages ---- */
 var spinAngle=0,spinTotal=0;

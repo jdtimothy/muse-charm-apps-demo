@@ -94,6 +94,14 @@
   #levelRing{position:absolute;left:50%;top:50%;width:56px;height:56px;border-radius:50%;border:3px dashed var(--amber);transform:translate(-50%,-50%)}
   #bubble{position:absolute;left:50%;top:50%;width:42px;height:42px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8e2,var(--amber) 55%,#c07f16);transform:translate(-50%,-50%)}
   #steadyTxt{font-size:17px;font-weight:700;color:var(--green);text-align:center;margin-top:6px}
+  /* Raw/Smooth display toggle (Tilt page): a small switch; Smooth is
+     the default. It only changes what is displayed — see dispSmooth. */
+  #modeRow{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:2px;font-size:15px;font-weight:700;color:var(--dim)}
+  #modeRow .on{color:var(--amber)}
+  #modeToggle{width:60px;height:36px;background:transparent;display:flex;align-items:center;justify-content:center;padding:0}
+  #modeTrack{position:relative;width:52px;height:26px;border-radius:999px;background:var(--surface2);border:1px solid var(--border);display:block}
+  #modeKnob{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--dim);display:block;transition:left .15s,background .15s}
+  #modeToggle.on #modeKnob{left:28px;background:var(--amber)}
 
   #pinwheel{width:148px;height:148px;flex:none}
   /* Rotate the whole <svg> element, NOT the inner <g>: the Charm WebView
@@ -173,6 +181,7 @@ addEventListener('deviceorientation',function(e){if(e.alpha===null&&e.beta===nul
       </div>
     </div>
     <div id="steadyTxt">Tilt to roll the bubble home</div>
+    <div id="modeRow"><span id="modeRawLab">Raw</span><button id="modeToggle" class="on" type="button" aria-label="Toggle raw or smooth display"><span id="modeTrack"><i id="modeKnob"></i></span></button><span id="modeSmoothLab" class="on">Smooth</span></div>
     <div class="raw rawCenter"><div class="rlab">Accelerometer · m/s²</div>
       <div class="rvals num" id="rawAccel">x <b>–</b> · y <b>–</b> · z <b>–</b></div>
       <div class="diag" id="diagLine"><span class="dcell">accel <b>…</b></span><span class="dcell">gyro <b>…</b></span><span class="dcell">tilt <b>…</b></span></div>
@@ -491,16 +500,25 @@ var lastT=performance.now(),hzTimer=0,steady=0,lastDiag='',levelPulsed=false,las
    readouts and the bubble don't dance on micro movements. The
    complementary filter above is untouched — this only smooths what is
    drawn. A large difference uses a shorter time constant so a real
-   move still lands fast instead of lagging behind it. */
+   move still lands fast instead of lagging behind it. The Tilt page's
+   Raw/Smooth toggle picks which set is shown; Raw is the unfiltered
+   values, exactly as the demo behaved before smoothing. */
 var disp={init:false,p:0,r:0,ax:0,ay:0,az:9.8,gx:0,gy:0,gz:0,mag:9.8};
+var smoothMode=true; // Tilt-page toggle, default Smooth; Raw = the raw values, exactly as before
 function dispSmooth(cur,target,dt,bigDiff){
   var tau=Math.abs(target-cur)>bigDiff?0.04:0.15;
   return cur+(target-cur)*(1-Math.exp(-dt/tau));}
 function dispDead(v,dz){return Math.abs(v)<=dz?0:v-Math.sign(v)*dz;}
+var modeToggle=document.getElementById('modeToggle');
+function setMode(smooth){smoothMode=smooth;
+  modeToggle.classList.toggle('on',smooth);
+  document.getElementById('modeRawLab').classList.toggle('on',!smooth);
+  document.getElementById('modeSmoothLab').classList.toggle('on',smooth);}
+modeToggle.addEventListener('click',function(){setMode(!smoothMode);});
 function render(now){
   drainEarly();var dt=Math.min(0.05,(now-lastT)/1000);lastT=now;
   var p=pitch(),r=roll(),live=anyFresh();
-  if(!disp.init){disp.p=p;disp.r=r;disp.ax=S.ax;disp.ay=S.ay;disp.az=S.az;
+  if(!disp.init||!smoothMode){disp.p=p;disp.r=r;disp.ax=S.ax;disp.ay=S.ay;disp.az=S.az;
     disp.gx=S.gx;disp.gy=S.gy;disp.gz=S.gz;disp.mag=S.mag;disp.init=true;}
   else{disp.p=dispSmooth(disp.p,p,dt,6);disp.r=dispSmooth(disp.r,r,dt,6);
     disp.ax=dispSmooth(disp.ax,S.ax,dt,2);disp.ay=dispSmooth(disp.ay,S.ay,dt,2);disp.az=dispSmooth(disp.az,S.az,dt,2);
@@ -516,7 +534,7 @@ function render(now){
     // Bubble position gets the same centre dead zone idea as the haptic
     // below: within 1.2° of centre the bubble sits exactly still, and
     // the dead zone is subtracted beyond it so it leaves centre smoothly.
-    var bx=Math.max(-32,Math.min(32,dispDead(dr,1.2)*1.6)),by=Math.max(-32,Math.min(32,dispDead(dp,1.2)*1.6));
+    var bx=Math.max(-32,Math.min(32,(smoothMode?dispDead(dr,1.2):dr)*1.6)),by=Math.max(-32,Math.min(32,(smoothMode?dispDead(dp,1.2):dp)*1.6));
     bubble.style.transform='translate(calc(-50% + '+bx+'px), calc(-50% + '+by+'px))';
     document.getElementById('pitchV').textContent=Math.round(dp)+'°';
     document.getElementById('rollV').textContent=Math.round(dr)+'°';

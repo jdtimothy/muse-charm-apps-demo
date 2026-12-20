@@ -58,15 +58,6 @@ Before shipping, preview with `#stage{clip-path:inset(0 round 144px)}` and scree
 
 **Available:** Accelerometer, Gyroscope, Orientation (all via the Generic Sensor API at 60Hz), Battery (`navigator.getBattery()`), multi-touch (Pointer Events), and Audio (`AudioContext`).
 
-**The trap:** the Charm WebView delivers **zero sensor readings until the user touches the screen once**. No error — sensors just sit at "waiting". Every code-only workaround fails against this gate.
-
-**The fix that works — the Start Sensors pattern:**
-
-- Show a big **"▶ Start Sensors — tap to wake"** button at the top of every view (in the safe zone, ≥48px tall) *while readings aren't flowing*.
-- The button's real job is to **be the deliberate first touch** that unlocks the feed. Its tap should also re-kick the sensor start and unlock audio.
-- Hide it the moment readings are **fresh** (arrived within the last 2 seconds), and show your real title in its place.
-- Liveness = freshness, never a latch on the first reading — a feed can deliver once, stall, and leave you showing "live" with frozen values.
-
 **Two more gotchas:**
 
 - The orientation sensor streams **yaw only** on the Charm. Derive pitch/roll from the accelerometer: `pitch = atan2(ay, √(ax²+az²))`, `roll = atan2(ax, √(ay²+az²))`. Never `atan2(ax, az)` — it snaps edge-to-edge when upright.
@@ -82,7 +73,7 @@ AGENTS.md                    ← instructions for AI agents building Charm apps
 muse-charm-app-design.md     ← full measured spec + sensor guide
 examples/
   calculator.html            ← clean modern calculator, no sensors
-  sensor-demo.html           ← tilt / gyro+shake / touch / battery, Start Sensors pattern
+  sensor-demo.html           ← tilt / gyro+shake / touch / battery
 assets/
   safe-zones.png             ← the diagram above (rendered from the SVG, with Joshua's Muse avatar)
   safe-zones.svg             ← the diagram source
@@ -96,5 +87,5 @@ A clean, modern calculator — intentionally *not* themed, so you can copy its s
 The framed geometry in this guide was locked from two apps confirmed perfect on the real device (Dec 6, 2026): the Woodland Calculator (12px frame, pad x 66–414, y 52–428) and the Charm Speed Test (10px rim, tiles x 66–414) — their teardrop notch path is the one in §4 of the design guide, copied verbatim. **Any border, rim, or bevel that crosses the top centre counts as a frame** and must dip as that teardrop — a straight rim across the top centre gets cut off by the camera (see §4's classification rule).
 
 ### Sensor Demo
-Four pages — Bubble Level, Motion Lab (gyro + shake), Touch Pad (multi-touch painting), Battery — in the same clean style. Shows: Generic Sensor API setup, the Start Sensors button, freshness-based liveness with an rAF watchdog, derived pitch/roll, per-sensor diagnostics (state + error *name* only, so it fits the small screen), and the Battery API.
+Four pages — Bubble Level, Motion Lab (gyro + shake), Touch Pad (multi-touch painting), Battery — in the same clean style. Shows: Generic Sensor API setup, freshness-based liveness with an rAF watchdog, derived pitch/roll, per-sensor diagnostics (state + error *name* only, so it fits the small screen), and the Battery API.
 
